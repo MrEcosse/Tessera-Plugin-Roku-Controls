@@ -14,15 +14,19 @@ namespace ui = tessera::ui;
 
 // A key of the Roku's remote: the command Home Assistant's Roku integration sends for it (remote.send_command), and what
 // the key shows: an icon of Tessera's set, the same icon twice side by side (rewind, fast forward: Tessera's set has no
-// icon for them), or a word or sign where the set has no icon at all (replay, the * key).
+// icon for them), or a word or sign where the set has no icon at all (replay, the * key). Those four have their own
+// Material Design icon, which a screen has when it was added there (Screen settings, Icons; Tessera 0.4.98): the key
+// shows it on such a screen, and the stand-in everywhere else.
 struct KeyDef {
   const char *command;   // nullptr: an empty place in the block
   uint32_t glyph;        // 0: words
   bool twice;            // the glyph twice, side by side
   const char *words;     // a text of the screen's translations, or a sign shown as it is
   bool sign;             // `words` is the sign itself
+  uint32_t own = 0;      // the icon a screen may have of its own, shown instead where it has it
 };
 
+static constexpr uint32_t REWIND = 0xF045F, FAST_FORWARD = 0xF0211, REPLAY = 0xF0459, ASTERISK = 0xF06C4;
 static constexpr uint32_t BACK = 0xF17B3, HOME = 0xF02DC, UP = 0xF0143, DOWN = 0xF0140, LEFT = 0xF0141, RIGHT = 0xF0142,
                           OK = 0xF012C, PLAY_PAUSE = 0xF040E, POWER = 0xF0425, VOL_DOWN = 0xF075E, MUTE = 0xF075F,
                           VOL_UP = 0xF075D, PLUS = 0xF0415, MINUS = 0xF0374, TV = 0xF0502;
@@ -31,12 +35,12 @@ static constexpr uint32_t BACK = 0xF17B3, HOME = 0xF02DC, UP = 0xF0143, DOWN = 0
 static constexpr KeyDef NAV[] = {
     {"back", BACK, false, nullptr, false},  {"up", UP, false, nullptr, false},       {"home", HOME, false, nullptr, false},
     {"left", LEFT, false, nullptr, false},  {"select", OK, false, nullptr, false},   {"right", RIGHT, false, nullptr, false},
-    {"replay", 0, false, "key_replay", false}, {"down", DOWN, false, nullptr, false}, {"info", 0, false, "*", true},
+    {"replay", 0, false, "key_replay", false, REPLAY}, {"down", DOWN, false, nullptr, false}, {"info", 0, false, "*", true, ASTERISK},
 };
 static constexpr KeyDef PLAYBACK[] = {
-    {"reverse", LEFT, true, nullptr, false},
+    {"reverse", LEFT, true, nullptr, false, REWIND},
     {"play", PLAY_PAUSE, false, nullptr, false},
-    {"forward", RIGHT, true, nullptr, false},
+    {"forward", RIGHT, true, nullptr, false, FAST_FORWARD},
 };
 // A Roku TV's own keys: power, its volume, the channel of its tuner, and the TV input.
 static constexpr KeyDef TV_KEYS[] = {
@@ -114,24 +118,37 @@ class KeysTile : public tessera::Tile {
       lv_obj_set_size(key.block, kw_, kh_);
       lv_obj_set_pos(key.block, left_ + (i % cols_) * (kw_ + gap_), top_ + (i / cols_) * (kh_ + gap_));
       lv_obj_set_style_radius(key.block, radius, 0);
-      if (def.glyph) {
+      // The screen's own icon where it has it, in the face of the other keys or else the small one.
+      uint32_t glyph = def.glyph;
+      bool twice = def.twice;
+      Font own = face;
+      if (def.own) {
+        if (has_icon(face, def.own)) {
+          glyph = def.own;
+          twice = false;
+        } else if (face == Font::ICON && has_icon(Font::ICON_SMALL, def.own)) {
+          glyph = def.own;
+          twice = false;
+          own = Font::ICON_SMALL;
+        }
+      }
+      if (glyph) {
         // One icon in the middle, or the same one twice in one label, drawn closer together than their letter boxes:
         // rewind and fast forward.
         // Two chevrons take about 1.4 of one's width: the smaller face where they would not fit the key otherwise.
-        Font own = face;
-        if (def.twice && ui::text_width(ui::icon(def.glyph), face) * 7 / 5 > room) own = Font::ICON_SMALL;
+        if (twice && ui::text_width(ui::icon(glyph), face) * 7 / 5 > room) own = Font::ICON_SMALL;
         lv_obj_t *label = ui::label(key.block, own, theme::INK);
         lv_obj_set_width(label, kw_);
         lv_label_set_long_mode(label, LV_LABEL_LONG_CLIP);
         lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, 0);
         lv_obj_set_pos(label, 0, (kh_ - ui::line_height(own)) / 2);
-        if (def.twice) {
+        if (twice) {
           // A chevron's ink is about a third of its letter box: pulled this close, the two touch, as on a remote.
-          const int glyph_w = ui::text_width(ui::icon(def.glyph), own);
+          const int glyph_w = ui::text_width(ui::icon(glyph), own);
           lv_obj_set_style_text_letter_space(label, -glyph_w * 5 / 8, 0);
-          ui::set_text(label, ui::icon(def.glyph) + ui::icon(def.glyph));
+          ui::set_text(label, ui::icon(glyph) + ui::icon(glyph));
         } else {
-          ui::set_text(label, ui::icon(def.glyph));
+          ui::set_text(label, ui::icon(glyph));
         }
         key.labels[key.count++] = label;
       } else {

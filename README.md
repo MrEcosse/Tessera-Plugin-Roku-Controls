@@ -47,8 +47,12 @@ Each key sends the Roku integration's own command with `remote.send_command`:
 | * | `info` | Channel down, up | `channel_down`, `channel_up` |
 | | | TV | `input_tuner` |
 
-Tessera's icon set has no rewind, fast forward, replay or * icon yet, so rewind and fast forward show two chevrons
-(« and »), * shows the sign, and replay the word (on a key too small for it, the skip-back icon).
+Tessera's fixed icon set has no rewind, fast forward, replay or * icon, so rewind and fast forward show two chevrons
+(« and »), * shows the sign, and replay the word (on a key too small for it, the skip-back icon). For the proper
+symbols, add the icons `rewind`, `fast-forward`, `replay` and `asterisk` to the screen: **Screen settings > Icons**
+(Tessera 0.4.98 or later), then build the screen. Add only the ones for the keys you use: each icon takes a little of
+the screen's flash. A screen with 4 MB of flash, such as the CYD, has no room for icons of its own and keeps the
+stand-ins.
 
 Not here, because a Roku does not take them over the network as Home Assistant sends keys: the **colour keys** (red,
 green, yellow, blue) and **Guide** of a Roku TV's remote. A Roku TV's remote is usually infrared, so an IR blaster can
